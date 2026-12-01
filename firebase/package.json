@@ -1,0 +1,12 @@
+{
+  "name": "daskuul-firebase",
+  "private": true,
+  "scripts": {
+    "emulators": "npx -y firebase-tools@latest emulators:start --only auth,firestore,hosting --project demo-daskuul-prototype",
+    "emulators:auth-firestore": "npx -y firebase-tools@latest emulators:start --only auth,firestore --project demo-daskuul-prototype",
+    "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-daskuul-rules-tests \"npm --prefix rules-tests test\"",
+    "seed:init-passwords": "node seed/init-passwords.mjs",
+    "seed:emulator": "node seed/seed.mjs --emulator",
+    "seed:live": "node seed/seed.mjs"
+  }
+}

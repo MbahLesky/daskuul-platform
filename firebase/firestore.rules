@@ -1,0 +1,1071 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Daskuul Prototype - Phase P2 Full Rules)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (optional, immutable, equals {uid}, <= 128)
+//   - displayName: string (required, 1..120)
+//   - email: string (required, valid email or empty string, <= 254, PII)
+//   - platformAdmin: bool (optional, NEVER client-writable to true)
+//
+// Collection: schools
+// Document ID: {schoolId}
+// Fields:
+//   - name: string (required, 1..200)
+//   - status: string (required, enum: 'pending' | 'active' | 'suspended')
+//   - createdAt: timestamp (required, immutable)
+//   - sections: list<map> (optional, <= 10 items) - [{type, teachingModel}]
+//   - settings: map (optional) - {attendanceMode, markVisibility, showRank, countedTypes}
+//
+// Subcollection: schools/{schoolId}/members
+// Document ID: {memberUid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, equals {memberUid}, <= 128)
+//   - role: string (required, enum: 'schoolAdmin' | 'teacher' | 'parent' | 'student')
+//   - teacherId: string | null (optional, <= 128)
+//   - studentId: string | null (optional, <= 128)
+//   - children: list<string> (optional, <= 20 items)
+//   - status: string (required, enum: 'active' | 'invited' | 'revoked')
+//   - lastRedeemedCode: string | null (optional, <= 64, set on link code redemption)
+//
+// Subcollection: schools/{schoolId}/years
+// Document ID: {yearId}
+// Fields:
+//   - label: string (required, 1..64)
+//   - startDate: string (required, 1..32)
+//   - endDate: string (required, 1..32)
+//   - status: string (required, enum: 'active' | 'archived')
+//   - terms: list<map> (required, <= 6)
+//   - sequences: list<map> (required, <= 18)
+//
+// Subcollection: schools/{schoolId}/levels
+// Document ID: {levelId}
+// Fields:
+//   - sectionType: string (required, enum: 'nursery' | 'primary' | 'secondary' | 'highSchool')
+//   - name: string (required, 1..80)
+//   - order: int (required, 0..100)
+//
+// Subcollection: schools/{schoolId}/classes
+// Document ID: {classId}
+// Fields:
+//   - levelId: string (required, valid ID)
+//   - name: string (required, 1..80)
+//   - classTeacherId: string | null (optional, valid ID)
+//
+// Subcollection: schools/{schoolId}/subjects
+// Document ID: {subjectId}
+// Fields:
+//   - name: string (required, 1..120)
+//   - parentSubjectId: string | null (optional, valid ID)
+//
+// Subcollection: schools/{schoolId}/classSubjects
+// Document ID: {classSubjectId}
+// Fields:
+//   - classId: string (required, valid ID)
+//   - subjectId: string (required, valid ID)
+//   - teacherId: string (required, valid ID)
+//   - coefficient: number (required, > 0 && <= 20)
+//   - yearId: string (required, valid ID)
+//
+// Subcollection: schools/{schoolId}/students
+// Document ID: {studentId}
+// Fields:
+//   - firstName: string (required, 1..100)
+//   - lastName: string (required, 1..100)
+//   - dob: string (required, 1..32)
+//   - gender: string (required, 1..32)
+//   - matricule: string | null (optional, <= 64)
+//   - classId: string (required, valid ID)
+//   - status: string (required, enum: 'active' | 'inactive' | 'transferred')
+//   - accountUid: string | null (optional, valid ID)
+//
+// Subcollection: schools/{schoolId}/teachers
+// Document ID: {teacherId}
+// Fields:
+//   - firstName: string (required, 1..100)
+//   - lastName: string (required, 1..100)
+//   - email: string | null (optional, <= 254, PII)
+//   - phone: string | null (optional, <= 40, PII)
+//   - accountUid: string | null (optional, valid ID)
+//   - status: string (required, enum: 'active' | 'inactive')
+//
+// Subcollection: schools/{schoolId}/guardianLinks
+// Document ID: {linkId} (equals {code} during atomic link-code redemption)
+// Fields:
+//   - studentId: string (required, immutable, valid ID)
+//   - parentUid: string (required, immutable, valid ID)
+//   - relationship: string (required, 1..64)
+//   - status: string (required, enum: 'active' | 'revoked')
+//   - createdBy: string (required, immutable, valid ID)
+//   - linkCode: string | null (optional, <= 64)
+//
+// Subcollection: schools/{schoolId}/linkCodes
+// Document ID: {code}
+// Fields:
+//   - code: string | null (optional, immutable, equals {code}, <= 64)
+//   - studentId: string (required, immutable, valid ID)
+//   - expiresAt: timestamp (required)
+//   - usedBy: string | null (optional, valid ID)
+//   - revoked: bool (required)
+//
+// Subcollection: schools/{schoolId}/linkRequests
+// Document ID: {requestId}
+// Fields:
+//   - parentUid: string (required, immutable, valid ID)
+//   - parentName: string (required, 1..120)
+//   - studentName: string (required, 1..120)
+//   - classId: string | null (optional, valid ID)
+//   - studentId: string | null (optional, valid ID)
+//   - relationship: string (required, 1..64)
+//   - status: string (required, enum: 'pending' | 'approved' | 'rejected')
+//   - createdAt: timestamp (required, immutable)
+//   - reviewedBy: string | null (optional, valid ID)
+//   - reviewedAt: timestamp | null (optional)
+//
+// Subcollection: schools/{schoolId}/attendanceSessions
+// Document ID: {sessionId}
+// Fields:
+//   - classId: string (required, immutable, valid ID)
+//   - subjectId: string | null (optional, immutable, valid ID)
+//   - date: string (required, immutable, 1..32)
+//   - startedBy: string (required, immutable, valid ID)
+//   - topic: string | null (optional, <= 300)
+//   - status: string (required, enum: 'open' | 'submitted')
+//
+// Subcollection: schools/{schoolId}/attendanceSessions/{sessionId}/records
+// Document ID: {studentId}
+// Fields:
+//   - studentId: string | null (optional, equals {studentId}, valid ID)
+//   - status: string (required, enum: 'present' | 'absent' | 'late' | 'excused')
+//
+// Subcollection: schools/{schoolId}/assessments
+// Document ID: {assessmentId}
+// Fields:
+//   - classSubjectId: string (required, immutable, valid ID)
+//   - sequenceId: string (required, valid ID)
+//   - type: string (required, enum: 'quiz' | 'test' | 'exam')
+//   - title: string (required, 1..200)
+//   - date: string (required, 1..32)
+//   - status: string (required, enum: 'draft' | 'submitted' | 'unlocked')
+//
+// Subcollection: schools/{schoolId}/assessments/{assessmentId}/marks
+// Document ID: {studentId}
+// Fields:
+//   - studentId: string | null (optional, equals {studentId}, valid ID)
+//   - score: number (0..20) | null (required; MUST be null when absent == true)
+//   - absent: bool (required)
+//   - enteredBy: string (required, equals request.auth.uid, valid ID)
+//   - teacherOfRecord: string (required, equals classSubject.teacherId, valid ID)
+//   - source: string (required, enum: 'teacher' | 'admin')
+//   - reason: string | null (optional for teacher; required non-empty trimmed string for admin, <= 500)
+//
+// Subcollection: schools/{schoolId}/reportCards
+// Document ID: {cardId}
+// Fields:
+//   - studentId: string (required, immutable, valid ID)
+//   - period: map {type: 'sequence' | 'term' | 'annual', id: valid ID} (required, immutable)
+//   - version: int (required, 1..100, frozen once published)
+//   - status: string (required, enum: 'draft' | 'published' | 'superseded')
+//   - snapshot: map (required, <= 30 keys, frozen once published)
+//   - publishedAt: timestamp | null (null when draft, timestamp when published/superseded)
+//   - publishedBy: string | null (null when draft, valid ID when published/superseded)
+//
+// Subcollection: schools/{schoolId}/auditLog
+// Document ID: {entryId}
+// Fields:
+//   - actorUid: string (required, equals request.auth.uid, valid ID)
+//   - actorRole: string (required, matches caller role)
+//   - action: string (required, 1..120)
+//   - entityPath: string (required, 1..300)
+//   - before: map | null (optional, <= 50 keys)
+//   - after: map | null (optional, <= 50 keys)
+//   - reason: string | null (optional, <= 500)
+//   - createdAt: timestamp (required)
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Auth & Utility Helpers
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && resource.data.uid == request.auth.uid;
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isValidId(val) {
+      return val is string &&
+        val.size() > 0 &&
+        val.size() <= 128 &&
+        val != '.' &&
+        val != '..' &&
+        val.matches("^[^/]+$");
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalId(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidId(data[field]);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is timestamp);
+    }
+
+    function isOptionalMap(data, field, maxKeys) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is map && data[field].keys().size() <= maxKeys);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Role, Membership & Tenant Helpers
+    // ===============================================================
+
+    function isPlatformAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('platformAdmin', false) == true;
+    }
+
+    function member(schoolId) {
+      return get(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid));
+    }
+
+    function memberExists(schoolId) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)) &&
+        member(schoolId).data.get('status', 'active') == 'active';
+    }
+
+    function isAdmin(schoolId) {
+      return memberExists(schoolId) && member(schoolId).data.role == 'schoolAdmin';
+    }
+
+    function isTeacher(schoolId) {
+      return memberExists(schoolId) && member(schoolId).data.role == 'teacher';
+    }
+
+    function isParent(schoolId) {
+      return memberExists(schoolId) && member(schoolId).data.role == 'parent';
+    }
+
+    function isStudent(schoolId) {
+      return memberExists(schoolId) && member(schoolId).data.role == 'student';
+    }
+
+    function isSchoolActive(schoolId) {
+      return exists(/databases/$(database)/documents/schools/$(schoolId)) &&
+        get(/databases/$(database)/documents/schools/$(schoolId)).data.status == 'active';
+    }
+
+    function isChildOfParent(schoolId, studentId) {
+      return isParent(schoolId) &&
+        studentId in member(schoolId).data.get('children', []);
+    }
+
+    function isOwnStudentRecord(schoolId, studentId) {
+      return isStudent(schoolId) &&
+        studentId != '' &&
+        member(schoolId).data.get('studentId', '') == studentId;
+    }
+
+    function canReadStudentData(schoolId, studentId) {
+      return isAdmin(schoolId) ||
+        isTeacher(schoolId) ||
+        isChildOfParent(schoolId, studentId) ||
+        isOwnStudentRecord(schoolId, studentId);
+    }
+
+    function isTeacherOfClassSubject(schoolId, classSubjectId) {
+      return isTeacher(schoolId) &&
+        isValidId(classSubjectId) &&
+        member(schoolId).data.get('teacherId', '') != '' &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)/classSubjects/$(classSubjectId)) &&
+        get(/databases/$(database)/documents/schools/$(schoolId)/classSubjects/$(classSubjectId)).data.teacherId ==
+          member(schoolId).data.get('teacherId', '');
+    }
+
+    function isAssessmentEditable(schoolId, assessmentId) {
+      return exists(/databases/$(database)/documents/schools/$(schoolId)/assessments/$(assessmentId)) &&
+        get(/databases/$(database)/documents/schools/$(schoolId)/assessments/$(assessmentId)).data.status in ['draft', 'unlocked'];
+    }
+
+    function assessmentClassSubjectExists(schoolId, assessmentId) {
+      let csId = get(/databases/$(database)/documents/schools/$(schoolId)/assessments/$(assessmentId)).data.classSubjectId;
+      return isValidId(csId) &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)/classSubjects/$(csId));
+    }
+
+    function assessmentTeacherId(schoolId, assessmentId) {
+      let csId = get(/databases/$(database)/documents/schools/$(schoolId)/assessments/$(assessmentId)).data.classSubjectId;
+      return get(/databases/$(database)/documents/schools/$(schoolId)/classSubjects/$(csId)).data.teacherId;
+    }
+
+    function isSchoolMarkVisibilityOnSubmit(schoolId) {
+      return exists(/databases/$(database)/documents/schools/$(schoolId)) &&
+        get(/databases/$(database)/documents/schools/$(schoolId)).data
+          .get('settings', {})
+          .get('markVisibility', 'onSubmit') == 'onSubmit';
+    }
+
+    function isValidUnredeemedCode(codeData) {
+      return codeData.revoked == false &&
+        codeData.get('usedBy', null) == null &&
+        codeData.expiresAt is timestamp &&
+        codeData.expiresAt > request.time &&
+        isValidId(codeData.studentId);
+    }
+
+    // ===============================================================
+    // Domain Validators (called on BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return data.keys().hasOnly(['uid', 'displayName', 'email', 'platformAdmin']) &&
+        data.keys().hasAll(['displayName', 'email']) &&
+        (!('uid' in data) || data.uid == null || (isValidId(data.uid) && data.uid == uid)) &&
+        isNonEmptyString(data.displayName, 120) &&
+        (data.email == '' || isValidEmail(data.email)) &&
+        (!('platformAdmin' in data) || data.platformAdmin is bool);
+    }
+
+    function isValidSchoolSettings(settings) {
+      return settings is map &&
+        settings.keys().hasOnly(['attendanceMode', 'markVisibility', 'showRank', 'countedTypes']) &&
+        (!('attendanceMode' in settings) || settings.attendanceMode in ['off', 'optional', 'required']) &&
+        (!('markVisibility' in settings) || settings.markVisibility in ['onSubmit', 'onPublish']) &&
+        (!('showRank' in settings) || settings.showRank is bool) &&
+        (!('countedTypes' in settings) || (settings.countedTypes is list && settings.countedTypes.size() <= 3));
+    }
+
+    function isValidSchool(data) {
+      return data.keys().hasOnly(['name', 'status', 'createdAt', 'sections', 'settings']) &&
+        data.keys().hasAll(['name', 'status', 'createdAt']) &&
+        isNonEmptyString(data.name, 200) &&
+        data.status in ['pending', 'active', 'suspended'] &&
+        data.createdAt is timestamp &&
+        (!('sections' in data) || (data.sections is list && data.sections.size() <= 10)) &&
+        (!('settings' in data) || isValidSchoolSettings(data.settings));
+    }
+
+    function isValidMember(data, memberUid) {
+      return data.keys().hasOnly([
+          'uid', 'role', 'teacherId', 'studentId', 'children', 'status', 'lastRedeemedCode'
+        ]) &&
+        data.keys().hasAll(['uid', 'role', 'status']) &&
+        isValidId(data.uid) && data.uid == memberUid &&
+        data.role in ['schoolAdmin', 'teacher', 'parent', 'student'] &&
+        data.status in ['active', 'invited', 'revoked'] &&
+        isOptionalId(data, 'teacherId') &&
+        isOptionalId(data, 'studentId') &&
+        isOptionalString(data, 'lastRedeemedCode', 64) &&
+        (!('children' in data) || (data.children is list && data.children.size() <= 20));
+    }
+
+    function isValidAcademicYear(data) {
+      return data.keys().hasOnly(['label', 'startDate', 'endDate', 'status', 'terms', 'sequences']) &&
+        data.keys().hasAll(['label', 'startDate', 'endDate', 'status', 'terms', 'sequences']) &&
+        isNonEmptyString(data.label, 64) &&
+        isNonEmptyString(data.startDate, 32) &&
+        isNonEmptyString(data.endDate, 32) &&
+        data.status in ['active', 'archived'] &&
+        data.terms is list && data.terms.size() <= 6 &&
+        data.sequences is list && data.sequences.size() <= 18;
+    }
+
+    function isValidLevel(data) {
+      return data.keys().hasOnly(['sectionType', 'name', 'order']) &&
+        data.keys().hasAll(['sectionType', 'name', 'order']) &&
+        data.sectionType in ['nursery', 'primary', 'secondary', 'highSchool'] &&
+        isNonEmptyString(data.name, 80) &&
+        data.order is int && data.order >= 0 && data.order <= 100;
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasOnly(['levelId', 'name', 'classTeacherId']) &&
+        data.keys().hasAll(['levelId', 'name']) &&
+        isValidId(data.levelId) &&
+        isNonEmptyString(data.name, 80) &&
+        isOptionalId(data, 'classTeacherId');
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasOnly(['name', 'parentSubjectId']) &&
+        data.keys().hasAll(['name']) &&
+        isNonEmptyString(data.name, 120) &&
+        isOptionalId(data, 'parentSubjectId');
+    }
+
+    function isValidClassSubject(data) {
+      return data.keys().hasOnly(['classId', 'subjectId', 'teacherId', 'coefficient', 'yearId']) &&
+        data.keys().hasAll(['classId', 'subjectId', 'teacherId', 'coefficient', 'yearId']) &&
+        isValidId(data.classId) &&
+        isValidId(data.subjectId) &&
+        isValidId(data.teacherId) &&
+        data.coefficient is number && data.coefficient > 0 && data.coefficient <= 20 &&
+        isValidId(data.yearId);
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasOnly([
+          'firstName', 'lastName', 'dob', 'gender', 'matricule', 'classId', 'status', 'accountUid'
+        ]) &&
+        data.keys().hasAll(['firstName', 'lastName', 'dob', 'gender', 'classId', 'status']) &&
+        isNonEmptyString(data.firstName, 100) &&
+        isNonEmptyString(data.lastName, 100) &&
+        isNonEmptyString(data.dob, 32) &&
+        isNonEmptyString(data.gender, 32) &&
+        isOptionalString(data, 'matricule', 64) &&
+        isValidId(data.classId) &&
+        data.status in ['active', 'inactive', 'transferred'] &&
+        isOptionalId(data, 'accountUid');
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasOnly(['firstName', 'lastName', 'email', 'phone', 'accountUid', 'status']) &&
+        data.keys().hasAll(['firstName', 'lastName', 'status']) &&
+        isNonEmptyString(data.firstName, 100) &&
+        isNonEmptyString(data.lastName, 100) &&
+        (!('email' in data) || data.email == null || data.email == '' || isValidEmail(data.email)) &&
+        isOptionalString(data, 'phone', 40) &&
+        isOptionalId(data, 'accountUid') &&
+        data.status in ['active', 'inactive'];
+    }
+
+    function isValidGuardianLink(data) {
+      return data.keys().hasOnly([
+          'studentId', 'parentUid', 'relationship', 'status', 'createdBy', 'linkCode'
+        ]) &&
+        data.keys().hasAll(['studentId', 'parentUid', 'relationship', 'status', 'createdBy']) &&
+        isValidId(data.studentId) &&
+        isValidId(data.parentUid) &&
+        isNonEmptyString(data.relationship, 64) &&
+        data.status in ['active', 'revoked'] &&
+        isValidId(data.createdBy) &&
+        isOptionalString(data, 'linkCode', 64);
+    }
+
+    function isValidLinkCode(data, code) {
+      return data.keys().hasOnly(['code', 'studentId', 'expiresAt', 'usedBy', 'revoked']) &&
+        data.keys().hasAll(['studentId', 'expiresAt', 'revoked']) &&
+        (!('code' in data) || data.code == null || (isValidId(data.code) && data.code == code && data.code.size() <= 64)) &&
+        isValidId(data.studentId) &&
+        data.expiresAt is timestamp &&
+        isOptionalId(data, 'usedBy') &&
+        data.revoked is bool;
+    }
+
+    function isValidLinkRequest(data) {
+      return data.keys().hasOnly([
+          'parentUid', 'parentName', 'studentName', 'classId', 'studentId',
+          'relationship', 'status', 'createdAt', 'reviewedBy', 'reviewedAt'
+        ]) &&
+        data.keys().hasAll(['parentUid', 'parentName', 'studentName', 'relationship', 'status', 'createdAt']) &&
+        isValidId(data.parentUid) &&
+        isNonEmptyString(data.parentName, 120) &&
+        isNonEmptyString(data.studentName, 120) &&
+        isOptionalId(data, 'classId') &&
+        isOptionalId(data, 'studentId') &&
+        isNonEmptyString(data.relationship, 64) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        isOptionalId(data, 'reviewedBy') &&
+        isOptionalTimestamp(data, 'reviewedAt');
+    }
+
+    function isValidAttendanceSession(data) {
+      return data.keys().hasOnly(['classId', 'subjectId', 'date', 'startedBy', 'topic', 'status']) &&
+        data.keys().hasAll(['classId', 'date', 'startedBy', 'status']) &&
+        isValidId(data.classId) &&
+        isOptionalId(data, 'subjectId') &&
+        isNonEmptyString(data.date, 32) &&
+        isValidId(data.startedBy) &&
+        isOptionalString(data, 'topic', 300) &&
+        data.status in ['open', 'submitted'];
+    }
+
+    function isValidAttendanceRecord(data, studentId) {
+      return data.keys().hasOnly(['studentId', 'status']) &&
+        data.keys().hasAll(['status']) &&
+        (!('studentId' in data) || data.studentId == null || (isValidId(data.studentId) && data.studentId == studentId)) &&
+        data.status in ['present', 'absent', 'late', 'excused'];
+    }
+
+    function isValidAssessment(data) {
+      return data.keys().hasOnly(['classSubjectId', 'sequenceId', 'type', 'title', 'date', 'status']) &&
+        data.keys().hasAll(['classSubjectId', 'sequenceId', 'type', 'title', 'date', 'status']) &&
+        isValidId(data.classSubjectId) &&
+        isValidId(data.sequenceId) &&
+        data.type in ['quiz', 'test', 'exam'] &&
+        isNonEmptyString(data.title, 200) &&
+        isNonEmptyString(data.date, 32) &&
+        data.status in ['draft', 'submitted', 'unlocked'];
+    }
+
+    function isValidMark(data, studentId) {
+      return data.keys().hasOnly([
+          'studentId', 'score', 'absent', 'enteredBy', 'teacherOfRecord', 'source', 'reason'
+        ]) &&
+        data.keys().hasAll(['score', 'absent', 'enteredBy', 'teacherOfRecord', 'source']) &&
+        (!('studentId' in data) || data.studentId == null || (isValidId(data.studentId) && data.studentId == studentId)) &&
+        data.absent is bool &&
+        ((data.absent == true && data.score == null) ||
+         (data.absent == false &&
+          (data.score == null || (data.score is number && data.score >= 0 && data.score <= 20)))) &&
+        isValidId(data.enteredBy) &&
+        isValidId(data.teacherOfRecord) &&
+        data.source in ['teacher', 'admin'] &&
+        isOptionalString(data, 'reason', 500);
+    }
+
+    function isValidReportCard(data) {
+      return data.keys().hasOnly([
+          'studentId', 'period', 'version', 'status', 'snapshot', 'publishedAt', 'publishedBy'
+        ]) &&
+        data.keys().hasAll(['studentId', 'period', 'version', 'status', 'snapshot']) &&
+        isValidId(data.studentId) &&
+        data.period is map &&
+        data.period.keys().hasOnly(['type', 'id']) &&
+        data.period.keys().hasAll(['type', 'id']) &&
+        data.period.type in ['sequence', 'term', 'annual'] &&
+        isValidId(data.period.id) &&
+        data.version is int && data.version >= 1 && data.version <= 100 &&
+        data.status in ['draft', 'published', 'superseded'] &&
+        data.snapshot is map && data.snapshot.keys().size() <= 30 &&
+        ((data.status == 'draft' &&
+          (!('publishedAt' in data) || data.publishedAt == null) &&
+          (!('publishedBy' in data) || data.publishedBy == null)) ||
+         (data.status in ['published', 'superseded'] &&
+          ('publishedAt' in data) && data.publishedAt is timestamp &&
+          ('publishedBy' in data) && isValidId(data.publishedBy)));
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasOnly([
+          'actorUid', 'actorRole', 'action', 'entityPath', 'before', 'after', 'reason', 'createdAt'
+        ]) &&
+        data.keys().hasAll(['actorUid', 'actorRole', 'action', 'entityPath', 'createdAt']) &&
+        isValidId(data.actorUid) &&
+        data.actorRole in ['schoolAdmin', 'teacher', 'parent', 'student', 'platformAdmin'] &&
+        isNonEmptyString(data.action, 120) &&
+        isNonEmptyString(data.entityPath, 300) &&
+        isOptionalMap(data, 'before', 50) &&
+        isOptionalMap(data, 'after', 50) &&
+        isOptionalString(data, 'reason', 500) &&
+        data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rule 2 & Rule 3: Mark Write Authorization Helpers
+    // ===============================================================
+
+    function canTeacherWriteMark(schoolId, assessmentId, studentId) {
+      let data = request.resource.data;
+      return isSchoolActive(schoolId) &&
+        isTeacher(schoolId) &&
+        isValidMark(data, studentId) &&
+        isAssessmentEditable(schoolId, assessmentId) &&
+        assessmentClassSubjectExists(schoolId, assessmentId) &&
+        member(schoolId).data.get('teacherId', '') != '' &&
+        assessmentTeacherId(schoolId, assessmentId) == member(schoolId).data.get('teacherId', '') &&
+        data.source == 'teacher' &&
+        data.enteredBy == request.auth.uid &&
+        data.teacherOfRecord == member(schoolId).data.get('teacherId', '');
+    }
+
+    function canAdminWriteMark(schoolId, assessmentId, studentId) {
+      let data = request.resource.data;
+      return isSchoolActive(schoolId) &&
+        isAdmin(schoolId) &&
+        isValidMark(data, studentId) &&
+        isAssessmentEditable(schoolId, assessmentId) &&
+        assessmentClassSubjectExists(schoolId, assessmentId) &&
+        data.source == 'admin' &&
+        data.enteredBy == request.auth.uid &&
+        data.teacherOfRecord == assessmentTeacherId(schoolId, assessmentId) &&
+        ('reason' in data) &&
+        data.reason is string &&
+        data.reason.trim().size() > 0;
+    }
+
+    // ===============================================================
+    // Rule 7: Atomic Link Code Redemption Helpers (3-write batch)
+    //   (a) update schools/{schoolId}/linkCodes/{code} (usedBy = auth.uid)
+    //   (b) create schools/{schoolId}/guardianLinks/{code}
+    //   (c) create or update schools/{schoolId}/members/{auth.uid}
+    // ===============================================================
+
+    function isValidLinkCodeRedemptionCodeUpdate(schoolId, code) {
+      let prev = resource.data;
+      let next = request.resource.data;
+      return isAuthenticated() &&
+        isSchoolActive(schoolId) &&
+        isValidLinkCode(next, code) &&
+        isValidUnredeemedCode(prev) &&
+        next.diff(prev).affectedKeys().hasOnly(['usedBy']) &&
+        next.usedBy == request.auth.uid &&
+        existsAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)).data.parentUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)).data.studentId == prev.studentId &&
+        existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.role == 'parent' &&
+        prev.studentId in getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.get('children', []);
+    }
+
+    function isValidLinkCodeRedemptionGuardianLinkCreate(schoolId, linkId) {
+      let data = request.resource.data;
+      return isAuthenticated() &&
+        isSchoolActive(schoolId) &&
+        isValidGuardianLink(data) &&
+        isValidId(linkId) &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(linkId)) &&
+        isValidUnredeemedCode(get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(linkId)).data) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(linkId)).data.get('usedBy', null) == request.auth.uid &&
+        existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.role == 'parent' &&
+        data.studentId in getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.get('children', []) &&
+        data.parentUid == request.auth.uid &&
+        data.studentId == get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(linkId)).data.studentId &&
+        data.status == 'active' &&
+        data.createdBy == request.auth.uid &&
+        (!('linkCode' in data) || data.linkCode == null || data.linkCode == linkId);
+    }
+
+    function isValidLinkCodeRedemptionMemberCreate(schoolId, memberUid) {
+      let data = request.resource.data;
+      let code = data.get('lastRedeemedCode', '');
+      return isOwner(memberUid) &&
+        isSchoolActive(schoolId) &&
+        isValidMember(data, memberUid) &&
+        data.role == 'parent' &&
+        data.status == 'active' &&
+        (!('teacherId' in data) || data.teacherId == null) &&
+        (!('studentId' in data) || data.studentId == null) &&
+        isValidId(code) && code.size() <= 64 &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)) &&
+        isValidUnredeemedCode(get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data.get('usedBy', null) == request.auth.uid &&
+        existsAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)).data.parentUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)).data.studentId ==
+          get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data.studentId &&
+        data.get('children', []) == [
+          get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data.studentId
+        ];
+    }
+
+    function isValidLinkCodeRedemptionMemberUpdate(schoolId, memberUid) {
+      let data = request.resource.data;
+      let prev = resource.data;
+      let code = data.get('lastRedeemedCode', '');
+      let prevChildren = prev.get('children', []);
+      let nextChildren = data.get('children', []);
+      return isOwner(memberUid) &&
+        isSchoolActive(schoolId) &&
+        isValidMember(data, memberUid) &&
+        prev.uid == request.auth.uid &&
+        prev.role == 'parent' &&
+        prev.get('status', 'active') == 'active' &&
+        data.diff(prev).affectedKeys().hasOnly(['children', 'lastRedeemedCode']) &&
+        isValidId(code) && code.size() <= 64 &&
+        exists(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)) &&
+        isValidUnredeemedCode(get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data.get('usedBy', null) == request.auth.uid &&
+        existsAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)) &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)).data.parentUid == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/schools/$(schoolId)/guardianLinks/$(code)).data.studentId ==
+          get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data.studentId &&
+        get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data.studentId in nextChildren &&
+        nextChildren.toSet().hasAll(prevChildren.toSet()) &&
+        nextChildren.toSet().difference(prevChildren.toSet()).hasOnly([
+          get(/databases/$(database)/documents/schools/$(schoolId)/linkCodes/$(code)).data.studentId
+        ]);
+    }
+
+    // ===============================================================
+    // Collection Group: members (multi-school membership discovery)
+    // Supports: collectionGroup('members').where('uid', '==', auth.uid)
+    // ===============================================================
+    match /{path=**}/members/{memberUid} {
+      allow get: if isAuthenticated() &&
+        resource != null &&
+        resource.data.get('uid', '') == request.auth.uid;
+      allow list: if isDocOwner();
+      allow write: if false;
+    }
+
+    // ===============================================================
+    // Users (PII + non-client-writable platformAdmin flag)
+    // ===============================================================
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isPlatformAdmin();
+      allow list: if false;
+      allow create: if isOwner(uid) &&
+        isValidUser(request.resource.data, uid) &&
+        (!('platformAdmin' in request.resource.data) || request.resource.data.platformAdmin == false);
+      allow update: if isOwner(uid) &&
+        isValidUser(request.resource.data, uid) &&
+        request.resource.data.get('platformAdmin', false) == resource.data.get('platformAdmin', false) &&
+        (!('uid' in resource.data) || request.resource.data.get('uid', uid) == resource.data.uid);
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Schools & Multi-Tenant Subcollections
+    // ===============================================================
+    match /schools/{schoolId} {
+      allow get: if isPlatformAdmin() || memberExists(schoolId);
+      allow list: if isPlatformAdmin();
+      allow create: if isValidSchool(request.resource.data) && (
+        isPlatformAdmin() ||
+        (isAuthenticated() &&
+         request.resource.data.status == 'pending' &&
+         existsAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)) &&
+         getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.role == 'schoolAdmin' &&
+         getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.uid == request.auth.uid &&
+         getAfter(/databases/$(database)/documents/schools/$(schoolId)/members/$(request.auth.uid)).data.status == 'active')
+      );
+      allow update: if isValidSchool(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) && (
+        isPlatformAdmin() ||
+        (isSchoolActive(schoolId) &&
+         isAdmin(schoolId) &&
+         request.resource.data.status == resource.data.status)
+      );
+      allow delete: if false;
+
+      // -------------------------------------------------------------
+      // Members
+      // -------------------------------------------------------------
+      match /members/{memberUid} {
+        allow get: if isOwner(memberUid) || isAdmin(schoolId) || isPlatformAdmin();
+        allow list: if isAdmin(schoolId) || isPlatformAdmin();
+        allow create: if (
+          (isSchoolActive(schoolId) &&
+           isAdmin(schoolId) &&
+           isValidMember(request.resource.data, memberUid)) ||
+          (isOwner(memberUid) &&
+           isValidMember(request.resource.data, memberUid) &&
+           request.resource.data.role == 'schoolAdmin' &&
+           request.resource.data.status == 'active' &&
+           !exists(/databases/$(database)/documents/schools/$(schoolId)) &&
+           existsAfter(/databases/$(database)/documents/schools/$(schoolId)) &&
+           getAfter(/databases/$(database)/documents/schools/$(schoolId)).data.status == 'pending') ||
+          isValidLinkCodeRedemptionMemberCreate(schoolId, memberUid)
+        );
+        allow update: if (
+          (isSchoolActive(schoolId) &&
+           isAdmin(schoolId) &&
+           isValidMember(request.resource.data, memberUid) &&
+           areImmutableFieldsUnchanged(['uid'])) ||
+          isValidLinkCodeRedemptionMemberUpdate(schoolId, memberUid)
+        );
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------
+      // Academic Structure: years, levels, classes, subjects, classSubjects
+      // -------------------------------------------------------------
+      match /years/{yearId} {
+        allow read: if memberExists(schoolId) || isPlatformAdmin();
+        allow create, update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidAcademicYear(request.resource.data);
+        allow delete: if isSchoolActive(schoolId) && isAdmin(schoolId);
+      }
+
+      match /levels/{levelId} {
+        allow read: if memberExists(schoolId) || isPlatformAdmin();
+        allow create, update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidLevel(request.resource.data);
+        allow delete: if isSchoolActive(schoolId) && isAdmin(schoolId);
+      }
+
+      match /classes/{classId} {
+        allow read: if memberExists(schoolId) || isPlatformAdmin();
+        allow create, update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidClass(request.resource.data);
+        allow delete: if isSchoolActive(schoolId) && isAdmin(schoolId);
+      }
+
+      match /subjects/{subjectId} {
+        allow read: if memberExists(schoolId) || isPlatformAdmin();
+        allow create, update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidSubject(request.resource.data);
+        allow delete: if isSchoolActive(schoolId) && isAdmin(schoolId);
+      }
+
+      match /classSubjects/{classSubjectId} {
+        allow read: if memberExists(schoolId) || isPlatformAdmin();
+        allow create, update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidClassSubject(request.resource.data);
+        allow delete: if isSchoolActive(schoolId) && isAdmin(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Students (Rule 1: parents/students scoped strictly to own children/self)
+      // -------------------------------------------------------------
+      match /students/{studentId} {
+        allow read: if canReadStudentData(schoolId, studentId);
+        allow create, update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidStudent(request.resource.data);
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------
+      // Teachers (contains PII; parents & students denied)
+      // -------------------------------------------------------------
+      match /teachers/{teacherId} {
+        allow get: if isAdmin(schoolId) ||
+          (isTeacher(schoolId) &&
+           teacherId != '' &&
+           member(schoolId).data.get('teacherId', '') == teacherId);
+        allow list: if isAdmin(schoolId);
+        allow create, update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidTeacher(request.resource.data);
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------
+      // Guardian Links (Rule 1 & Rule 7)
+      // -------------------------------------------------------------
+      match /guardianLinks/{linkId} {
+        allow get: if isAdmin(schoolId) ||
+          (isParent(schoolId) && resource != null && resource.data.parentUid == request.auth.uid);
+        allow list: if isAdmin(schoolId) ||
+          (isParent(schoolId) && resource.data.parentUid == request.auth.uid);
+        allow create: if (
+          (isSchoolActive(schoolId) &&
+           isAdmin(schoolId) &&
+           isValidGuardianLink(request.resource.data) &&
+           request.resource.data.createdBy == request.auth.uid) ||
+          isValidLinkCodeRedemptionGuardianLinkCreate(schoolId, linkId)
+        );
+        allow update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidGuardianLink(request.resource.data) &&
+          areImmutableFieldsUnchanged(['studentId', 'parentUid', 'createdBy']);
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------
+      // Link Codes (Rule 1 & Rule 7)
+      // -------------------------------------------------------------
+      match /linkCodes/{code} {
+        allow get: if isAdmin(schoolId) ||
+          (isAuthenticated() &&
+           isSchoolActive(schoolId) &&
+           resource != null &&
+           isValidUnredeemedCode(resource.data));
+        allow list: if isAdmin(schoolId);
+        allow create: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidLinkCode(request.resource.data, code) &&
+          request.resource.data.get('usedBy', null) == null &&
+          request.resource.data.revoked == false;
+        allow update: if (
+          (isSchoolActive(schoolId) &&
+           isAdmin(schoolId) &&
+           isValidLinkCode(request.resource.data, code) &&
+           areImmutableFieldsUnchanged(['studentId', 'code'])) ||
+          isValidLinkCodeRedemptionCodeUpdate(schoolId, code)
+        );
+        allow delete: if isSchoolActive(schoolId) && isAdmin(schoolId);
+      }
+
+      // -------------------------------------------------------------
+      // Link Requests (parent search onboarding -> admin review)
+      // -------------------------------------------------------------
+      match /linkRequests/{requestId} {
+        allow get: if isAdmin(schoolId) ||
+          (isAuthenticated() && resource != null && resource.data.parentUid == request.auth.uid);
+        allow list: if isAdmin(schoolId) ||
+          (isAuthenticated() && resource.data.parentUid == request.auth.uid);
+        allow create: if isAuthenticated() &&
+          isSchoolActive(schoolId) &&
+          isValidLinkRequest(request.resource.data) &&
+          request.resource.data.parentUid == request.auth.uid &&
+          request.resource.data.status == 'pending' &&
+          request.resource.data.get('reviewedBy', null) == null &&
+          request.resource.data.get('reviewedAt', null) == null;
+        allow update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidLinkRequest(request.resource.data) &&
+          areImmutableFieldsUnchanged(['parentUid', 'createdAt']) &&
+          resource.data.status == 'pending' &&
+          request.resource.data.status in ['pending', 'approved', 'rejected'];
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------
+      // Attendance Sessions & Records (Rule 1, Rule 2, Rule 8)
+      // -------------------------------------------------------------
+      match /attendanceSessions/{sessionId} {
+        allow read: if memberExists(schoolId);
+        allow create: if isSchoolActive(schoolId) &&
+          (isAdmin(schoolId) || isTeacher(schoolId)) &&
+          isValidAttendanceSession(request.resource.data) &&
+          request.resource.data.startedBy == request.auth.uid;
+        allow update: if isSchoolActive(schoolId) &&
+          (isAdmin(schoolId) || isTeacher(schoolId)) &&
+          isValidAttendanceSession(request.resource.data) &&
+          areImmutableFieldsUnchanged(['classId', 'subjectId', 'date', 'startedBy']);
+        allow delete: if false;
+
+        match /records/{studentId} {
+          allow read: if canReadStudentData(schoolId, studentId);
+          allow create, update: if isSchoolActive(schoolId) &&
+            (isAdmin(schoolId) || isTeacher(schoolId)) &&
+            exists(/databases/$(database)/documents/schools/$(schoolId)/attendanceSessions/$(sessionId)) &&
+            isValidAttendanceRecord(request.resource.data, studentId);
+          allow delete: if false;
+        }
+      }
+
+      // -------------------------------------------------------------
+      // Assessments & Marks (Rule 1, Rule 2, Rule 3, Rule 8)
+      // -------------------------------------------------------------
+      match /assessments/{assessmentId} {
+        allow read: if memberExists(schoolId);
+        allow create: if isSchoolActive(schoolId) &&
+          isValidAssessment(request.resource.data) &&
+          exists(/databases/$(database)/documents/schools/$(schoolId)/classSubjects/$(request.resource.data.classSubjectId)) && (
+          (isTeacherOfClassSubject(schoolId, request.resource.data.classSubjectId) &&
+           request.resource.data.status == 'draft') ||
+          (isAdmin(schoolId) &&
+           request.resource.data.status in ['draft', 'unlocked'])
+        );
+        allow update: if isSchoolActive(schoolId) &&
+          isValidAssessment(request.resource.data) &&
+          areImmutableFieldsUnchanged(['classSubjectId']) && (
+          (isTeacherOfClassSubject(schoolId, resource.data.classSubjectId) &&
+           ((resource.data.status == 'draft' && request.resource.data.status in ['draft', 'submitted']) ||
+            (resource.data.status == 'unlocked' && request.resource.data.status in ['unlocked', 'submitted']))) ||
+          (isAdmin(schoolId) &&
+           ((resource.data.status == 'submitted' && request.resource.data.status == 'unlocked') ||
+            (resource.data.status in ['draft', 'unlocked'] && request.resource.data.status in ['draft', 'submitted', 'unlocked'])))
+        );
+        allow delete: if false;
+
+        match /marks/{studentId} {
+          allow read: if isAdmin(schoolId) ||
+            isTeacher(schoolId) ||
+            ((isChildOfParent(schoolId, studentId) || isOwnStudentRecord(schoolId, studentId)) &&
+             isSchoolMarkVisibilityOnSubmit(schoolId) &&
+             exists(/databases/$(database)/documents/schools/$(schoolId)/assessments/$(assessmentId)) &&
+             get(/databases/$(database)/documents/schools/$(schoolId)/assessments/$(assessmentId)).data.status == 'submitted');
+          allow create, update: if canTeacherWriteMark(schoolId, assessmentId, studentId) ||
+            canAdminWriteMark(schoolId, assessmentId, studentId);
+          allow delete: if false;
+        }
+      }
+
+      // -------------------------------------------------------------
+      // Report Cards (Rule 1, Rule 6, Rule 8)
+      // Teachers cannot read. Parents/students read ONLY published cards for own children/self.
+      // Published snapshots are immutable; published -> superseded is the only allowed update.
+      // -------------------------------------------------------------
+      match /reportCards/{cardId} {
+        allow get: if isAdmin(schoolId) ||
+          (resource != null &&
+           resource.data.status == 'published' &&
+           (isChildOfParent(schoolId, resource.data.studentId) ||
+            isOwnStudentRecord(schoolId, resource.data.studentId)));
+        allow list: if isAdmin(schoolId) ||
+          (isParent(schoolId) &&
+           resource.data.status == 'published' &&
+           resource.data.studentId in member(schoolId).data.get('children', [])) ||
+          (isStudent(schoolId) &&
+           resource.data.status == 'published' &&
+           member(schoolId).data.get('studentId', '') != '' &&
+           resource.data.studentId == member(schoolId).data.get('studentId', ''));
+        allow create: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidReportCard(request.resource.data) &&
+          ((request.resource.data.status == 'draft') ||
+           (request.resource.data.status == 'published' &&
+            request.resource.data.publishedBy == request.auth.uid));
+        allow update: if isSchoolActive(schoolId) &&
+          isAdmin(schoolId) &&
+          isValidReportCard(request.resource.data) &&
+          areImmutableFieldsUnchanged(['studentId', 'period']) && (
+          (resource.data.status == 'draft' &&
+           ((request.resource.data.status == 'draft') ||
+            (request.resource.data.status == 'published' &&
+             request.resource.data.publishedBy == request.auth.uid))) ||
+          (resource.data.status == 'published' &&
+           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+           request.resource.data.status == 'superseded')
+        );
+        allow delete: if false;
+      }
+
+      // -------------------------------------------------------------
+      // Audit Log (Rule 4, Rule 5, Rule 8)
+      // Create-only; no updates or deletes ever.
+      // -------------------------------------------------------------
+      match /auditLog/{entryId} {
+        allow read: if isAdmin(schoolId) || isPlatformAdmin();
+        allow create: if isValidAuditLog(request.resource.data) && (
+          (isSchoolActive(schoolId) &&
+           memberExists(schoolId) &&
+           request.resource.data.actorUid == request.auth.uid &&
+           request.resource.data.actorRole == member(schoolId).data.role) ||
+          (isPlatformAdmin() &&
+           request.resource.data.actorUid == request.auth.uid &&
+           request.resource.data.actorRole == 'platformAdmin')
+        );
+        allow update, delete: if false;
+      }
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

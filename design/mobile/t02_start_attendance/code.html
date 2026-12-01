@@ -1,0 +1,164 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>T02 Start attendance — Platform Name</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-background': '#F7F9FC',
+        'light-on-background': '#101828',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#101828',
+        'light-on-surface-muted': '#475467',
+        'light-border': '#DDE3EE',
+        'light-primary': '#1E4FD8',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-hover': '#1A42B5',
+        'light-primary-tint': '#E8EEFD',
+        'light-on-primary-tint': '#101828',
+        'light-primary-disabled': '#A9BDF0',
+        'light-success': '#15803D',
+        'light-on-success': '#FFFFFF',
+        'light-success-tint': '#E6F4EA',
+        'light-on-success-tint': '#003916',
+        'light-warning': '#B45309',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-tint': '#FFEDE5',
+        'light-on-warning-tint': '#532200',
+        'light-error': '#B42318',
+        'light-on-error': '#FFFFFF',
+        'light-error-tint': '#FFEDEA',
+        'light-on-error-tint': '#690001',
+        'light-muted-surface': '#EEF2F6',
+        'light-on-muted-surface': '#475467',
+        'dark-background': '#0B1220',
+        'dark-on-background': '#E6EBF5',
+        'dark-surface': '#121B2E',
+        'dark-on-surface': '#E6EBF5',
+        'dark-on-surface-muted': '#9AA7C0',
+        'dark-border': '#24304A',
+        'dark-primary': '#6C93FF',
+        'dark-on-primary': '#0B1220',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mark': ['"Plus Jakarta Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-xl': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'headline-sm': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-medium': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mark-lg': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-light-background flex flex-col justify-between" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div>
+      <!-- Top bar: Back + Title + Connectivity badge -->
+      <header class="sticky top-0 z-20 bg-light-surface border-b border-light-border px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" aria-label="Back to Teacher home" class="inline-flex items-center justify-center min-w-[48px] min-h-[48px] -ml-2 rounded text-light-on-surface hover:bg-light-background transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">arrow_back</span>
+          </button>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Start attendance</h1>
+        </div>
+
+        <!-- COMPONENT: chip-connectivity-saved -->
+        <span data-component-id="chip-connectivity-saved" data-component-type="chip" data-component-variant="connectivity" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-success-tint text-light-on-success-tint shrink-0">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">cloud_done</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Saved</span>
+        </span>
+      </header>
+
+      <!-- Main form -->
+      <main class="px-gutter-md py-gutter-lg flex flex-col gap-gutter-lg">
+        <!-- Selected class and subject -->
+        <section aria-labelledby="selected-class-label" class="bg-light-surface border border-light-border rounded-md p-gutter-md flex flex-col gap-gutter-xs">
+          <span id="selected-class-label" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-muted">Class and subject</span>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <p data-design-text-token="headline-sm" class="font-headline text-headline-sm text-light-on-surface">Form 4A, Mathematics</p>
+            <span class="material-symbols-outlined text-[20px] text-light-primary" aria-hidden="true">check_circle</span>
+          </div>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted tabular-nums">12 students · Demo Secondary School</p>
+        </section>
+
+        <!-- Date and time + Topic -->
+        <section class="bg-light-surface border border-light-border rounded-md p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="session-datetime" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Date and time</label>
+            <div class="relative">
+              <span class="material-symbols-outlined text-[20px] text-light-on-surface-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">schedule</span>
+              <input id="session-datetime" name="session-datetime" type="text" value="Today, 08:00" class="w-full min-h-[48px] pl-10 pr-gutter-md py-gutter-sm rounded bg-light-background border border-light-border font-body text-body-md text-light-on-surface tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <label for="topic-covered" data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">Topic covered (optional)</label>
+            <input id="topic-covered" name="topic-covered" type="text" placeholder="Topic covered (one line)" class="w-full min-h-[48px] px-gutter-md py-gutter-sm rounded bg-light-surface border border-light-border font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom primary action -->
+    <footer class="px-gutter-md py-gutter-lg bg-light-surface border-t border-light-border">
+      <!-- COMPONENT: button-primary -->
+      <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] w-full px-gutter-lg py-gutter-sm rounded bg-light-primary text-light-on-primary hover:bg-light-primary-hover transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Start session</span>
+      </button>
+    </footer>
+  </div>
+
+
+
+</body></html>
