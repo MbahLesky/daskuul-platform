@@ -1,0 +1,33 @@
+# dependencies and builds
+node_modules/
+build/
+dist/
+.dart_tool/
+.flutter-plugins*
+.gradle/
+*.apk
+*.aab
+
+# secrets and local config (never commit)
+.env
+.env.*
+**/google-services.json
+**/GoogleService-Info.plist
+serviceAccount*.json
+*.keystore
+*.jks
+key.properties
+firebase/seed/passwords.*
+daskuul-app/dart_defines.local.json
+
+# firebase local state
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+firebase/.emulator-data/
+
+# os and editors
+.DS_Store
+.idea/
+.vscode/

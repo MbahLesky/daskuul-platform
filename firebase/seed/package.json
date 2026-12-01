@@ -1,0 +1,8 @@
+{
+  "name": "daskuul-seed",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "firebase-admin": "^13.2.0"
+  }
+}

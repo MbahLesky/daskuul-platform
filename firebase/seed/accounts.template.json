@@ -1,0 +1,50 @@
+{
+  "platformAdmin": {
+    "uid": "demo_platform_admin",
+    "email": "platform@daskuul.demo",
+    "displayName": "Daskuul Platform Admin",
+    "password": ""
+  },
+  "schoolAdmin": {
+    "uid": "demo_school_admin",
+    "email": "admin@daskuul.demo",
+    "displayName": "Beatrice Ngwa",
+    "password": ""
+  },
+  "teacherMaths": {
+    "uid": "demo_teacher_maths",
+    "email": "teacher.maths@daskuul.demo",
+    "displayName": "Emmanuel Tabe",
+    "password": ""
+  },
+  "teacherForm5": {
+    "uid": "demo_teacher_form5",
+    "email": "teacher.form5@daskuul.demo",
+    "displayName": "Florence Ndi",
+    "password": ""
+  },
+  "teacherPrimary": {
+    "uid": "demo_teacher_primary",
+    "email": "teacher.primary@daskuul.demo",
+    "displayName": "Grace Neba",
+    "password": ""
+  },
+  "parentMulti": {
+    "uid": "demo_parent_multi",
+    "email": "parent.multi@daskuul.demo",
+    "displayName": "Pauline Bih",
+    "password": ""
+  },
+  "parentSecondary": {
+    "uid": "demo_parent_secondary",
+    "email": "parent.secondary@daskuul.demo",
+    "displayName": "Samuel Achu",
+    "password": ""
+  },
+  "student": {
+    "uid": "demo_student_mercy",
+    "email": "student@daskuul.demo",
+    "displayName": "Mercy Bih",
+    "password": ""
+  }
+}
