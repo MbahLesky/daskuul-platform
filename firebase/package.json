@@ -7,6 +7,7 @@
     "test:rules": "npx -y firebase-tools@latest emulators:exec --only firestore --project demo-daskuul-rules-tests \"npm --prefix rules-tests test\"",
     "seed:init-passwords": "node seed/init-passwords.mjs",
     "seed:emulator": "node seed/seed.mjs --emulator",
-    "seed:live": "node seed/seed.mjs"
+    "seed:live": "node seed/seed.mjs --gcloud",
+    "deploy:hosting": "node -e \"const fs=require('fs'); fs.rmSync('dist',{recursive:true,force:true}); fs.cpSync('../../admin/dist','dist',{recursive:true});\" && npx -y firebase-tools@latest deploy --only hosting --non-interactive"
   }
 }

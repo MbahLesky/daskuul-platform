@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,10 +22,80 @@ const passwordsPath = resolve(__dirname, 'passwords.json');
 const args = process.argv.slice(2);
 const useEmulator =
   args.includes('--emulator') || Boolean(process.env.FIRESTORE_EMULATOR_HOST);
+const useGcloudAuth = args.includes('--gcloud');
+const skipAuth = args.includes('--firestore-only');
 const cleanBeforeSeed = args.includes('--clean');
 const projectArgIdx = args.indexOf('--project');
 const explicitProjectId =
   projectArgIdx !== -1 && args[projectArgIdx + 1] ? args[projectArgIdx + 1] : null;
+
+function readDefaultProjectFromFirebaserc() {
+  const rcPath = resolve(__dirname, '../.firebaserc');
+  if (!existsSync(rcPath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(rcPath, 'utf8'));
+    return parsed?.projects?.default || null;
+  } catch {
+    return null;
+  }
+}
+
+function getGcloudAccessToken() {
+  const token =
+    process.platform === 'win32'
+      ? execFileSync('cmd.exe', ['/c', 'gcloud', 'auth', 'print-access-token'], {
+          encoding: 'utf8',
+        }).trim()
+      : execFileSync('gcloud', ['auth', 'print-access-token'], {
+          encoding: 'utf8',
+        }).trim();
+  if (!token) {
+    throw new Error('gcloud auth print-access-token returned an empty token.');
+  }
+  return token;
+}
+
+function toFirestoreRestValue(val) {
+  if (val === null) return { nullValue: null };
+  if (val instanceof Timestamp) {
+    return { timestampValue: val.toDate().toISOString() };
+  }
+  if (val instanceof Date) {
+    return { timestampValue: val.toISOString() };
+  }
+  if (typeof val === 'boolean') return { booleanValue: val };
+  if (typeof val === 'number') {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (typeof val === 'string') return { stringValue: val };
+  if (Array.isArray(val)) {
+    return {
+      arrayValue: {
+        values: val.filter((v) => v !== undefined).map(toFirestoreRestValue),
+      },
+    };
+  }
+  if (typeof val === 'object') {
+    const fields = {};
+    for (const [k, v] of Object.entries(val)) {
+      if (v !== undefined) {
+        fields[k] = toFirestoreRestValue(v);
+      }
+    }
+    return { mapValue: { fields } };
+  }
+  throw new Error(`Unsupported Firestore value type: ${typeof val}`);
+}
+
+function toFirestoreRestFields(obj) {
+  const fields = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      fields[k] = toFirestoreRestValue(v);
+    }
+  }
+  return fields;
+}
 
 if (!existsSync(passwordsPath)) {
   console.error(
@@ -45,7 +116,12 @@ let projectId =
   explicitProjectId ||
   process.env.GCLOUD_PROJECT ||
   process.env.FIREBASE_PROJECT_ID ||
+  (!useEmulator ? readDefaultProjectFromFirebaserc() : null) ||
   'demo-daskuul-prototype';
+
+let auth = null;
+let db = null;
+let gcloudToken = null;
 
 if (useEmulator) {
   process.env.FIREBASE_AUTH_EMULATOR_HOST =
@@ -53,6 +129,12 @@ if (useEmulator) {
   process.env.FIRESTORE_EMULATOR_HOST =
     process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
   initializeApp({ projectId });
+  auth = getAuth();
+  db = getFirestore();
+} else if (useGcloudAuth) {
+  gcloudToken = getGcloudAccessToken();
+  // Lightweight path handle wrapper matching db.doc(path)
+  db = { doc: (path) => ({ path }) };
 } else {
   const credPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
   if (credPath && existsSync(credPath)) {
@@ -64,10 +146,9 @@ if (useEmulator) {
   } else {
     initializeApp({ credential: applicationDefault(), projectId });
   }
+  auth = getAuth();
+  db = getFirestore();
 }
-
-const auth = getAuth();
-const db = getFirestore();
 
 // Chunked batch writer (keeps every Firestore commit <= 400 ops)
 class ChunkedWriter {
@@ -82,13 +163,38 @@ class ChunkedWriter {
 
   async commitAll() {
     const CHUNK = 400;
+    const docPrefix = `projects/${projectId}/databases/(default)/documents/`;
     for (let i = 0; i < this.ops.length; i += CHUNK) {
       const slice = this.ops.slice(i, i + CHUNK);
-      const batch = this.firestore.batch();
-      for (const op of slice) {
-        batch.set(op.ref, op.data);
+      if (useGcloudAuth && !useEmulator) {
+        const writes = slice.map((op) => ({
+          update: {
+            name: `${docPrefix}${op.ref.path}`,
+            fields: toFirestoreRestFields(op.data),
+          },
+        }));
+        const res = await fetch(
+          `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:commit`,
+          {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${gcloudToken}`,
+              'x-goog-user-project': projectId,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ writes }),
+          },
+        );
+        if (!res.ok) {
+          throw new Error(`Firestore REST commit failed (${res.status}): ${await res.text()}`);
+        }
+      } else {
+        const batch = this.firestore.batch();
+        for (const op of slice) {
+          batch.set(op.ref, op.data);
+        }
+        await batch.commit();
       }
-      await batch.commit();
     }
     const count = this.ops.length;
     this.ops = [];
@@ -264,6 +370,44 @@ function deterministicMark(seedInt, highPerformer = false) {
 }
 
 async function upsertDemoAuthUsers() {
+  if (useGcloudAuth && !useEmulator) {
+    const headers = {
+      Authorization: `Bearer ${gcloudToken}`,
+      'x-goog-user-project': projectId,
+      'Content-Type': 'application/json',
+    };
+    const base = `https://identitytoolkit.googleapis.com/v1/projects/${projectId}`;
+    for (const [key, acc] of Object.entries(accounts)) {
+      const lookupRes = await fetch(`${base}/accounts:lookup`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ localId: [acc.uid] }),
+      });
+      if (!lookupRes.ok) {
+        throw new Error(`Auth lookup failed for "${key}" (${lookupRes.status}): ${await lookupRes.text()}`);
+      }
+      const lookupData = await lookupRes.json();
+      const exists = Array.isArray(lookupData.users) && lookupData.users.length > 0;
+      const endpoint = exists ? `${base}/accounts:update` : `${base}/accounts`;
+      const upsertRes = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          localId: acc.uid,
+          email: acc.email,
+          password: acc.password,
+          displayName: acc.displayName,
+          emailVerified: true,
+        }),
+      });
+      if (!upsertRes.ok) {
+        throw new Error(`Auth upsert failed for "${key}" (${upsertRes.status}): ${await upsertRes.text()}`);
+      }
+    }
+    console.log(`Upserted ${Object.keys(accounts).length} demo Firebase Auth accounts (gcloud REST).`);
+    return;
+  }
+
   for (const [key, acc] of Object.entries(accounts)) {
     try {
       await auth.getUser(acc.uid);
@@ -985,7 +1129,26 @@ async function main() {
     await db.recursiveDelete(db.doc('schools/demo-primary'));
   }
 
-  await upsertDemoAuthUsers();
+  if (skipAuth) {
+    console.log('Skipping Firebase Auth user upsert (--firestore-only).');
+  } else {
+    try {
+      await upsertDemoAuthUsers();
+    } catch (err) {
+      const msg = String(err?.message || err);
+      if (
+        msg.includes('CONFIGURATION_NOT_FOUND') ||
+        msg.includes('identitytoolkit') ||
+        msg.includes('auth/configuration-not-found')
+      ) {
+        console.warn(
+          'WARN: Firebase Auth is not initialized on this project yet; continuing to seed Firestore data. Re-run seed after enabling Auth providers in the Firebase Console to create the 8 Auth logins.'
+        );
+      } else {
+        throw err;
+      }
+    }
+  }
 
   const nowTs = Timestamp.now();
   const expiresAt = Timestamp.fromMillis(Date.now() + 90 * 24 * 60 * 60 * 1000);
